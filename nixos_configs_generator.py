@@ -25,13 +25,16 @@ FEATURES = {name: f'common/packages/{name}.nix' for name in (
 FEATURES.update({name: f'common/services/{name}.nix' for name in ('docker', 'libvirt')})
 FEATURES.update({name: f'common/config/{name}.nix' for name in ('audio', 'audio_airplay', 'audio_chromecast')})
 FEATURES['bluetooth'] = 'common/network/default_bluetooth.nix'
+FEATURE_NOTICES = {
+    'audio_chromecast': 'unavailable on NixOS 26.11; selection only emits a warning',
+}
 DEFAULTS = dict(
     HOST_ROLE='client', HOSTNAME='nixos', DESKTOP='none', FEATURES='',
     ADMIN_USER='admin', ADMIN_UID='1000', ADMIN_GID='1000',
     WORKER_USER='worker', WORKER_UID='1100', WORKER_GID='1100',
     WORK_GROUP='worker-work', WORK_GID='1200', WORK_ROOT='/srv/worker',
     TIMEZONE='Europe/Rome', DEFAULT_LOCALE='it_IT.UTF-8', KEY_LAYOUT='it',
-    FONT='nerd-fonts.code-new-roman', NIXOS_VERSION='26.05',
+    FONT='nerd-fonts.code-new-roman', NIXOS_VERSION='26.11',
     SSH_PORT='22', SSH_ALLOWED_CIDRS='', DICTIONARY='it_IT', BASEPATHUSER='/home',
     ENABLE_RDP='false', RDP_PORT='3389', RDP_ALLOWED_CIDRS='',
     ENABLE_WIFI='false', WIFI_SSID='', ENABLE_SYNCTHING='false',
@@ -98,6 +101,7 @@ let
       "ENABLE_SNAPSHOTS requires an effective Btrfs snapshot configuration";
 in {
   failed_assertions = failures;
+  warnings = config.warnings;
   system_derivation = if failures == [] then config.system.build.toplevel.drvPath else "";
   nixpkgs_version = lib.version;
   font_derivation = if lib.isDerivation font then font.drvPath else throw "FONT must select a package";
@@ -274,7 +278,7 @@ def optional_imports(p):
         if p[flag] == 'true' and (flag != 'ENABLE_BATTERY' or p['HOST_ROLE'] == 'client'):
             result.append(file)
     result += [FEATURES[key] for key in csv(p['FEATURES'])]
-    if p['DESKTOP'] == 'none' and {'audio_airplay', 'audio_chromecast'} & set(csv(p['FEATURES'])):
+    if p['DESKTOP'] == 'none' and 'audio_airplay' in csv(p['FEATURES']):
         result.append(FEATURES['audio'])
     if p['DISK_LAYOUT'] != 'none':
         result += ['common/config/disko.nix']
@@ -423,9 +427,12 @@ def validate_generated(output, configuration, p):
             env=env, context='NixOS configuration validation failed'))
         require(not result['failed_assertions'], 'NixOS assertions failed: ' + '; '.join(result['failed_assertions']))
         validate_catalogs(result['catalogs'], p, env)
+        for warning in result['warnings']:
+            print(f'Warning: {warning}', file=sys.stderr)
     return dict(status='validated', nixpkgs=nixpkgs, nixpkgs_version=result['nixpkgs_version'],
         platform=p['PLATFORM'], system_derivation=result['system_derivation'], checked_files=len(files),
-        secret_values_checked=False, evaluation_uses_placeholder_secret_paths=True)
+        secret_values_checked=False, evaluation_uses_placeholder_secret_paths=True,
+        warnings=result['warnings'])
 
 
 def publish(source, destination):
@@ -512,6 +519,8 @@ def prepare(template, destination, overrides, args):
         (output / 'PREPARATION.md').write_text('# Prepared configuration\n\n' +
             ('Encrypted secrets were supplied and checked structurally; authenticity was not checked or decrypted.\n\n' if complete else
              '**Secret setup is incomplete.** Edit the secret templates, encrypt them with SOPS and save common.yaml and the host YAML under secrets/. Never place plaintext values in Nix files.\n\n') +
+            (('Warnings:\n' + ''.join('- ' + warning + '\n' for warning in validation.get('warnings', [])) + '\n')
+             if validation.get('warnings') else '') +
             'Nix syntax, module imports, option types, assertions, package attributes and nixpkgs catalogs were checked before publication. Evaluation used temporary placeholder secret paths outside this output; the derivation in preparation.json is for validation only. Secret values, recipients and decryption were not verified.\n\n' +
             'Review the hardware declarations, boot device, public age recipients, authorized users, firewall CIDRs and stateVersion. Configure .sops.yaml from its template when needed. No private keys, passwords, encryption, operating-system build, installation or activation were performed.\n')
         require(not destination.exists() and not destination.is_symlink(), 'Output appeared during preparation; preserved')
@@ -522,7 +531,7 @@ def prepare(template, destination, overrides, args):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--template-dir', type=Path, help='Read a local new-schema template without modifying it')
-    p.add_argument('--branch', default='26.05', help='Branch to clone afresh when no local template is provided')
+    p.add_argument('--branch', default='26.11', help='Branch to clone afresh when no local template is provided')
     p.add_argument('--output', type=Path, help='New isolated output directory; must not exist')
     p.add_argument('--env-file', type=Path, help='Additional public KEY=value assignments')
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE')
@@ -538,7 +547,9 @@ def parser():
 def main(argv=None):
     args = parser().parse_args(argv)
     if args.list_features:
-        print('\n'.join(f'{key}: {value}' for key, value in FEATURES.items()))
+        print('\n'.join(f'{key}: {value}' +
+            (f' ({FEATURE_NOTICES[key]})' if key in FEATURE_NOTICES else '')
+            for key, value in FEATURES.items()))
         return 0
     try:
         require(args.output is not None, '--output is required')

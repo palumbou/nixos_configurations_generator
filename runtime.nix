@@ -1,8 +1,8 @@
 let
-  # Fixed 26.05 source for both runtime tools and generated-configuration validation.
+  # Fixed 26.11 source for both runtime tools and generated-configuration validation.
   source = builtins.fetchTarball {
-    url = "https://github.com/NixOS/nixpkgs/archive/0dc498bfe49baeb18b0f9891e800b53bb2603193.tar.gz";
-    sha256 = "09m91kcd36jg2lvvrfy0qwk7frsjn84hfn497bax4rmcrfmj7zdk";
+    url = "https://github.com/NixOS/nixpkgs/archive/3068c73a96a6979ee8e72e7196577d0bd842d412.tar.gz";
+    sha256 = "027jfiydhpg5wq62wmyk029b8d37kg07gyipf4cvbxj6pdniqwag";
   };
   pkgs = import source { config = {}; overlays = []; };
 in

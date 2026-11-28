@@ -4,7 +4,7 @@
 
 Questo strumento usa i file del repository separato [another_nixos_configurations_template](https://github.com/palumbou/another_nixos_configurations_template) per preparare una configurazione NixOS in una directory isolata. Supporta `hosts/client/ABC`, `hosts/server/ABC`, i ruoli base/client/server, amministratore e account operativo separati e funzionalità opzionali indipendenti.
 
-Il launcher è pensato per Linux su `x86_64` e `aarch64`, anche su macchine senza NixOS, Nix, Python o Git installati. Usa un `nix-shell` disponibile oppure recupera la release fissata di `nix-portable` quando Nix è assente. In entrambi i casi, [runtime.nix](runtime.nix) prepara Python, Git, Nix, Bash, coreutils e certificati CA da una revisione fissata di Nixpkgs 26.05. Python usa soltanto la libreria standard. L'intero generatore viene eseguito in questo ambiente, compresi i processi Nix e la lettura dei cataloghi; non vengono installati pacchetti nel sistema ospitante e non viene usato `sudo`.
+Il launcher è pensato per Linux su `x86_64` e `aarch64`, anche su macchine senza NixOS, Nix, Python o Git installati. Usa un `nix-shell` disponibile oppure recupera la release fissata di `nix-portable` quando Nix è assente. In entrambi i casi, [runtime.nix](runtime.nix) prepara Python, Git, Nix, Bash, coreutils e certificati CA da una revisione fissata di Nixpkgs 26.11. Python usa soltanto la libreria standard. L'intero generatore viene eseguito in questo ambiente, compresi i processi Nix e la lettura dei cataloghi; non vengono installati pacchetti nel sistema ospitante e non viene usato `sudo`.
 
 Per il bootstrap servono Bash e le normali coreutils, incluso `sha256sum`. Quando l'eseguibile portabile non è già in cache, serve anche `curl` oppure `wget`. Il launcher scarica `nix-portable` **v012** per l'architettura ospitante, verifica il suo SHA256 fissato e lo conserva sotto `${XDG_CACHE_HOME:-$HOME/.cache}/nixos-configurations-generator/nix-portable/v012/ARCH/nix-portable`. Il runtime upstream mantiene stato e store in `~/.nix-portable` per impostazione predefinita; la sua variabile `NP_LOCATION` permette di scegliere un'altra directory padre. La connessione Internet serve per i download iniziali e quando sorgenti o pacchetti necessari non sono già in cache. Questo bootstrap non è un pacchetto offline.
 
@@ -21,6 +21,12 @@ La variabile d'ambiente `NIXOS_GENERATOR_RUNTIME` sceglie il bootstrap:
 Per esempio, `NIXOS_GENERATOR_RUNTIME=portable ./nixos_configs_generator.sh --help` sceglie l'ambiente portabile. È una variabile del launcher, non un parametro del template per `--set` o `env.conf`. Ogni modalità entra nell'ambiente Nix dichiarato; un Python installato sull'host non lo sostituisce.
 
 La cartella di output viene creata con un’unica operazione tramite `renameat2` di Linux, senza sovrascrivere una destinazione esistente, anche se creata contemporaneamente da un altro processo. La verifica valuta NixOS senza compilare o attivare un sistema operativo. Lo strumento non esegue Disko, installazioni, attivazioni o `nixos-rebuild`.
+
+## Branch supportati
+
+`master` e `26.05` usano Nixpkgs 26.05 e il branch `26.05` del template. Il branch `26.11` usa un runtime Nixpkgs 26.11 fissato e scarica per impostazione predefinita il branch `26.11` del template. Seleziona branch della stessa release nei due repository.
+
+`--branch` sceglie il branch del template da scaricare; non cambia la versione Nixpkgs fissata nel `runtime.nix` di questo generatore. `NIXOS_VERSION` fornisce `system.stateVersion` per una nuova installazione; non seleziona la release NixOS. Mantieni invariato lo `stateVersion` di un host già installato quando lo aggiorni.
 
 ## Client e server
 
@@ -44,7 +50,7 @@ La cartella di output viene creata con un’unica operazione tramite `renameat2`
 
 La directory di output deve essere nuova e la sua directory padre deve esistere. Sorgenti e input rimangono invariati. I file vengono preparati e verificati in una cartella temporanea; solo se i controlli passano, l’intera cartella viene spostata nel percorso indicato con `--output`. Non viene eseguito codice shell da `env.conf`.
 
-Senza `--template-dir` viene scaricata una copia temporanea nuova del repository, dal branch `26.05` o da `--branch NOME`. Viene accettata la struttura client/server documentata.
+Senza `--template-dir` viene scaricata una copia temporanea nuova del repository, dal branch `26.11` o da `--branch NOME`. Viene accettata la struttura client/server documentata.
 
 Sostituisci gli indirizzi e identificativi disco di esempio con quelli della destinazione. `HOST_ROLE=server` sceglie la categoria server. Un server usa `DESKTOP=none`; Xfce/RDP resta una scelta separata. La politica batteria server appartiene all'host, senza importare quella client. Parametri build/zram vuoti derivano dal ruolo: client `4/0`, `30/lz4`; server `2/4`, `50/zstd`. Valori espliciti prevalgono.
 
@@ -56,7 +62,7 @@ I percorsi di lavoro vengono normalizzati prima dei controlli. `WORK_ROOT` non p
 
 I valori di `env.conf` nel template sono le impostazioni iniziali. `--env-file PERCORSO` li sovrascrive; ogni `--set CHIAVE=VALORE` prevale su entrambi. I file vengono letti come dati, senza espansioni shell. Nomi sconosciuti, assegnazioni duplicate nello stesso file, enum, booleani, reti o valori numerici non validi interrompono la preparazione senza creare la cartella di output. Usa soltanto dati pubblici: niente password, hash, PSK o chiavi private nei parametri.
 
-`--list-features` elenca i moduli senza scaricare il template né produrre configurazioni. `FEATURES` è una lista separata da virgole: `photo_editing`, `video_editing`, `development`, `recording`, `container_tools`, `distrobox`, `virtualization_tools`, `extra_packages_services`, `kde_packages`, `gamestation_packages`, `external_monitor`, `unstable_temporary_packages`, `docker`, `libvirt`, `audio`, `audio_airplay`, `audio_chromecast`, `bluetooth`. Distrobox importa Docker; gli strumenti di virtualizzazione non abilitano automaticamente libvirt. Le funzionalità audio di streaming importano anche il modulo audio quando non è fornito da un desktop locale.
+`--list-features` elenca i moduli senza scaricare il template né produrre configurazioni. `FEATURES` è una lista separata da virgole: `photo_editing`, `video_editing`, `development`, `recording`, `container_tools`, `distrobox`, `virtualization_tools`, `extra_packages_services`, `kde_packages`, `gamestation_packages`, `external_monitor`, `unstable_temporary_packages`, `docker`, `libvirt`, `audio`, `audio_airplay`, `audio_chromecast`, `bluetooth`. Distrobox importa Docker; gli strumenti di virtualizzazione non abilitano automaticamente libvirt. AirPlay importa anche il modulo audio quando non è fornito da un desktop locale. Su NixOS 26.11, `audio_chromecast` non è disponibile: selezionarlo produce soltanto un avviso, senza installare un backend Cast, abilitarne i servizi o aprirne le porte. L’avviso è riportato anche in `PREPARATION.md` e `preparation.json`. L’elenco delle funzionalità segnala esplicitamente questa limitazione.
 
 `DESKTOP` accetta `none`, `kde`, `gnome`, `hyprland`. RDP, WiFi, Syncthing, snapshot/scrub/Assistant Btrfs e batteria hanno flag indipendenti. Btrfs Assistant richiede snapshot e un desktop locale oppure RDP. Snapshot e scrub richiedono Btrfs quando viene scelta una ricetta disco; anche con hardware fornito devono esistere configurazioni snapshot effettive quando sono richieste. Per ARM serve `CPU_VENDOR=generic`; Steam è supportato solo su `x86_64-linux`.
 
@@ -87,7 +93,7 @@ Gli SSID WiFi sono inseriti come stringhe Nix con escaping; vengono rifiutati ca
 | `DEFAULT_LOCALE` | `it_IT.UTF-8` |
 | `KEY_LAYOUT` | `it` |
 | `FONT` | `nerd-fonts.code-new-roman` |
-| `NIXOS_VERSION` | `26.05` |
+| `NIXOS_VERSION` | `26.11` |
 | `SSH_PORT` | `22` |
 | `SSH_ALLOWED_CIDRS` | `(empty)` |
 | `DICTIONARY` | `it_IT` |

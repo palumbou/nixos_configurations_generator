@@ -454,6 +454,7 @@ class GeneratorTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(g.main(['--list-features']), 0)
         self.assertIn('virtualization_tools', output.getvalue())
+        self.assertRegex(output.getvalue(), r'audio_chromecast:.*unavailable on NixOS 26\.11')
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(g.main(['--template-dir', str(self.repo), '--output', str(self.output), '--set', 'UNKNOWN=x']), 2)
         self.assertFalse(self.output.exists())
@@ -803,6 +804,62 @@ class RealTemplateTests(unittest.TestCase):
         self.assertEqual(report['validation']['platform'], 'aarch64-linux')
         self.assertTrue(report['validation']['system_derivation'].endswith('.drv'))
 
+    def test_battery_profile_provides_its_pkexec_dependency(self):
+        output = self.root / 'battery-client'
+        report = g.prepare(self.repo, output, {
+            'HOSTNAME': 'battery-client', 'ENABLE_BATTERY': 'true',
+        }, self.arguments())
+        expression = '''
+let
+  result = import (builtins.toPath %s) {
+    system = "x86_64-linux";
+    modules = [ (builtins.toPath %s) ];
+  };
+in {
+  tlp = result.config.services.tlp.enable;
+  pkexec = result.config.security.wrappers.pkexec.enable;
+}
+''' % (g.nix_string(report['validation']['nixpkgs'] + '/nixos/lib/eval-config.nix'),
+       g.nix_string(output / report['configuration']))
+        result = json.loads(g.run_nix([
+            shutil.which('nix-instantiate'), '--eval', '--strict', '--json',
+            '--option', 'allow-import-from-derivation', 'false', '--expr', expression,
+        ], context='Cannot inspect the battery profile dependency'))
+        self.assertTrue(result['tlp'])
+        self.assertTrue(result['pkexec'])
+
+    def test_unavailable_cast_warns_without_services_or_ports(self):
+        output = self.root / 'cast-unavailable'
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            report = g.prepare(self.repo, output, {
+                'HOSTNAME': 'cast-unavailable', 'FEATURES': 'audio_chromecast',
+            }, self.arguments())
+        self.assertRegex(warnings.getvalue(), '(?i)(chromecast|google cast)')
+        self.assertTrue(any(re.search('(chromecast|google cast)', warning, re.I)
+            for warning in report['validation']['warnings']))
+        self.assertIn('Warnings:', (output / 'PREPARATION.md').read_text())
+        expression = '''
+let
+  result = import (builtins.toPath %s) {
+    system = "x86_64-linux";
+    modules = [ (builtins.toPath %s) ];
+  };
+  cfg = result.config;
+in {
+  service = builtins.hasAttr "pulseaudio-dlna" cfg.systemd.user.services;
+  streamPort = builtins.elem 8080 cfg.networking.firewall.allowedTCPPorts;
+  discoveryPort = builtins.elem 1900 cfg.networking.firewall.allowedUDPPorts;
+  pipewire = cfg.services.pipewire.enable;
+}
+''' % (g.nix_string(report['validation']['nixpkgs'] + '/nixos/lib/eval-config.nix'),
+       g.nix_string(output / report['configuration']))
+        result = json.loads(g.run_nix([
+            shutil.which('nix-instantiate'), '--eval', '--strict', '--json',
+            '--option', 'allow-import-from-derivation', 'false', '--expr', expression,
+        ], context='Cannot inspect unavailable Cast behavior'))
+        self.assertEqual(result, dict(service=False, streamPort=False,
+            discoveryPort=False, pipewire=False))
+
     def test_inline_missing_hardware_import_is_rejected(self):
         hardware = self.root / 'inline-hardware.nix'
         hardware.write_text('{ ... }: { imports = [ ./missing-hardware.nix ]; }\n')
@@ -911,6 +968,8 @@ class RealTemplateTests(unittest.TestCase):
                     report = g.prepare(repo, destination, dict(HOSTNAME=name) | values, args)
                     self.assertTrue((destination / report['configuration']).is_file())
                     self.assertEqual(report['validation']['status'], 'validated')
+                    self.assertTrue(report['validation']['nixpkgs_version'].startswith('26.11'),
+                        'The template must be validated with Nixpkgs 26.11')
                     self.assertTrue(report['validation']['system_derivation'].endswith('.drv'))
                     self.assertFalse(report['validation']['secret_values_checked'])
                     self.assertFalse(report['encrypted_secrets_supplied'])

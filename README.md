@@ -4,7 +4,7 @@
 
 This tool uses the files in the separate [another_nixos_configurations_template](https://github.com/palumbou/another_nixos_configurations_template) repository to prepare a NixOS configuration in an isolated directory. It supports `hosts/client/ABC` and `hosts/server/ABC`, the base/client/server roles, a separate administrator and worker account, and independent optional features.
 
-The launcher targets Linux on `x86_64` and `aarch64`, including machines without NixOS, Nix, Python or Git installed. It uses an available `nix-shell`, or obtains the pinned `nix-portable` release when Nix is absent. In both cases, [runtime.nix](runtime.nix) prepares Python, Git, Nix, Bash, coreutils and CA certificates from a fixed Nixpkgs 26.05 revision. Python uses only the standard library. The entire generator runs in this environment, including its Nix subprocesses and catalog reads; no packages are installed into the host system and no `sudo` is used.
+The launcher targets Linux on `x86_64` and `aarch64`, including machines without NixOS, Nix, Python or Git installed. It uses an available `nix-shell`, or obtains the pinned `nix-portable` release when Nix is absent. In both cases, [runtime.nix](runtime.nix) prepares Python, Git, Nix, Bash, coreutils and CA certificates from a fixed Nixpkgs 26.11 revision. Python uses only the standard library. The entire generator runs in this environment, including its Nix subprocesses and catalog reads; no packages are installed into the host system and no `sudo` is used.
 
 Bootstrap requires Bash and standard coreutils, including `sha256sum`. When the portable executable is not cached, it also needs `curl` or `wget`. The launcher downloads `nix-portable` **v012** for the host architecture, verifies its fixed SHA256 and caches it under `${XDG_CACHE_HOME:-$HOME/.cache}/nixos-configurations-generator/nix-portable/v012/ARCH/nix-portable`. The upstream portable runtime keeps its state and store under `~/.nix-portable` by default; its `NP_LOCATION` setting can choose another parent directory. Internet access is needed for the initial downloads and whenever required sources or packages are not already cached. This bootstrap is not an offline bundle.
 
@@ -22,6 +22,12 @@ For example, `NIXOS_GENERATOR_RUNTIME=portable ./nixos_configs_generator.sh --he
 
 The output directory is created in a single operation using Linux `renameat2`, without overwriting an existing destination, even if another process creates it concurrently. Validation evaluates NixOS without building or activating an operating system. The tool never runs Disko, installs NixOS, activates a service or calls `nixos-rebuild`.
 
+## Supported branches
+
+`master` and `26.05` use Nixpkgs 26.05 and the template's `26.05` branch. The `26.11` branch uses a pinned Nixpkgs 26.11 runtime and downloads the template's `26.11` branch by default. Select matching release branches in both repositories.
+
+`--branch` chooses which template branch to clone; it does not change the Nixpkgs version pinned by this generator's `runtime.nix`. `NIXOS_VERSION` supplies `system.stateVersion` for a new installation; it does not select the NixOS release. Keep an existing host's `stateVersion` unchanged when upgrading it.
+
 ## Prepare a client
 
 ```bash
@@ -34,7 +40,7 @@ The output directory is created in a single operation using Linux `renameat2`, w
 
 The output directory must not already exist; its parent must exist. Source repositories, existing output directories and supplied inputs are never edited. Files are prepared and validated in a temporary directory; only after all checks pass is the entire directory moved to the path specified by `--output`. No shell code from `env.conf` is executed.
 
-Without `--template-dir`, the tool makes a fresh temporary clone of the template repository, using branch `26.05` or `--branch NAME`. It accepts the documented client/server template structure.
+Without `--template-dir`, the tool makes a fresh temporary clone of the template repository, using branch `26.11` or `--branch NAME`. It accepts the documented client/server template structure.
 
 ## Prepare a server
 
@@ -60,7 +66,7 @@ Work paths are normalized before checking them. `WORK_ROOT` must not overlap sys
 
 Assignments in the template's `env.conf` are defaults. `--env-file PATH` overrides them, and repeated `--set KEY=VALUE` overrides both. Unknown names, duplicate assignments inside one env file, invalid enums, booleans, networks, identifiers and numerical values fail without creating the output directory. Values are read as data, without shell expansion. Public values only: never pass passwords, PSKs, hashes or private keys through parameters.
 
-`--list-features` prints available optional modules without cloning the template or producing configuration output. `FEATURES` is a comma-separated list: `photo_editing`, `video_editing`, `development`, `recording`, `container_tools`, `distrobox`, `virtualization_tools`, `extra_packages_services`, `kde_packages`, `gamestation_packages`, `external_monitor`, `unstable_temporary_packages`, `docker`, `libvirt`, `audio`, `audio_airplay`, `audio_chromecast`, `bluetooth`. Distrobox imports Docker itself; virtualization tools do not enable libvirt automatically. Audio streaming features also import the audio module when no local desktop supplies it.
+`--list-features` prints available optional modules without cloning the template or producing configuration output. `FEATURES` is a comma-separated list: `photo_editing`, `video_editing`, `development`, `recording`, `container_tools`, `distrobox`, `virtualization_tools`, `extra_packages_services`, `kde_packages`, `gamestation_packages`, `external_monitor`, `unstable_temporary_packages`, `docker`, `libvirt`, `audio`, `audio_airplay`, `audio_chromecast`, `bluetooth`. Distrobox imports Docker itself; virtualization tools do not enable libvirt automatically. AirPlay also imports the audio module when no local desktop supplies it. On NixOS 26.11, `audio_chromecast` is unavailable: selecting it only emits a warning, without installing a Cast backend, enabling its services or opening its ports. The warning is also recorded in `PREPARATION.md` and `preparation.json`. The feature listing marks this limitation explicitly.
 
 `DESKTOP` accepts `none`, `kde`, `gnome`, `hyprland`. Independent flags cover RDP, WiFi, Syncthing, Btrfs snapshots/scrub/Assistant and battery policy. Btrfs Assistant requires snapshots and a local or RDP desktop. Snapshots and scrub with a selected disk recipe require Btrfs; supplied hardware must also provide an effective snapshot configuration when snapshots are requested. ARM targets require `CPU_VENDOR=generic`; Steam is supported only on `x86_64-linux`.
 
@@ -91,7 +97,7 @@ WiFi SSIDs are escaped as Nix string data; control characters and enabled-networ
 | `DEFAULT_LOCALE` | `it_IT.UTF-8` |
 | `KEY_LAYOUT` | `it` |
 | `FONT` | `nerd-fonts.code-new-roman` |
-| `NIXOS_VERSION` | `26.05` |
+| `NIXOS_VERSION` | `26.11` |
 | `SSH_PORT` | `22` |
 | `SSH_ALLOWED_CIDRS` | `(empty)` |
 | `DICTIONARY` | `it_IT` |
