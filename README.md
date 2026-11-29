@@ -78,6 +78,8 @@ Assignments in the template's `env.conf` are defaults. `--env-file PATH` overrid
 
 WiFi SSIDs are escaped as Nix string data; control characters and enabled-network SSIDs longer than 32 UTF-8 bytes are rejected. Syncthing has local/global discovery and relay behavior disabled in the examples: a nonempty device ID requires a fixed `tcp://`, `tcp4://` or `tcp6://` address including a valid port. Empty device IDs do not create a remote folder/device. Server workspace folder paths must equal `WORK_ROOT/data`; clients may choose another absolute folder path. These declarations do not open incoming Syncthing ports.
 
+With Syncthing enabled and an empty `SYNCTHING_DEVICE_ID`, devices and folders added in the web interface are preserved across service restarts (`overrideDevices = false`, `overrideFolders = false`). With a nonempty ID, Nix manages devices and folders (`true` for both options); entries absent from the declared configuration are removed when it is reapplied. Other settings declared in Nix continue to be applied.
+
 | Parameter | Default before role-derived values |
 |---|---|
 | `HOST_ROLE` | `client` |

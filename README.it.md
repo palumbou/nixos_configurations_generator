@@ -74,6 +74,8 @@ I valori di `env.conf` nel template sono le impostazioni iniziali. `--env-file P
 
 Gli SSID WiFi sono inseriti come stringhe Nix con escaping; vengono rifiutati caratteri di controllo e, per reti abilitate, SSID oltre 32 byte UTF-8. Gli esempi Syncthing disabilitano discovery locale/globale e relay: un Device ID compilato richiede un endpoint fisso `tcp://`, `tcp4://` o `tcp6://` con porta valida. Con ID vuoto non vengono creati device o cartella remoti. Il percorso dei dati di lavoro sul server deve essere `WORK_ROOT/data`; il client può usare un altro percorso assoluto. Non vengono aperte porte Syncthing in ingresso.
 
+Con Syncthing abilitato e `SYNCTHING_DEVICE_ID` vuoto, i dispositivi e le cartelle aggiunti dal pannello web vengono conservati tra i riavvii del servizio (`overrideDevices = false`, `overrideFolders = false`). Con ID compilato, dispositivi e cartelle vengono gestiti da Nix (`true` per entrambe le opzioni); quelli assenti dalla configurazione dichiarata vengono rimossi quando questa viene riapplicata. Le altre impostazioni dichiarate in Nix continuano a essere applicate.
+
 | Parametro | Default prima dei valori derivati dal ruolo |
 |---|---|
 | `HOST_ROLE` | `client` |
