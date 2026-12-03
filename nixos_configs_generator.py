@@ -21,7 +21,7 @@ TOKEN = re.compile(r"(?<!'')(?<!\\)\$\{([A-Z][A-Z0-9_]*)\}")
 FEATURES = {name: f'common/packages/{name}.nix' for name in (
     'photo_editing', 'video_editing', 'development', 'recording', 'container_tools',
     'distrobox', 'virtualization_tools', 'extra_packages_services', 'kde_packages',
-    'gamestation_packages', 'external_monitor', 'unstable_temporary_packages')}
+    'gamestation_packages', 'external_monitor', 'unstable_temporary_packages', 'flake_packages')}
 FEATURES.update({name: f'common/services/{name}.nix' for name in ('docker', 'libvirt')})
 FEATURES.update({name: f'common/config/{name}.nix' for name in ('audio', 'audio_airplay', 'audio_chromecast')})
 FEATURES['bluetooth'] = 'common/network/default_bluetooth.nix'
